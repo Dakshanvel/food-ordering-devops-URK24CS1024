@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1000" height="700" viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="1000" height="700" fill="#f8f9fa"/>
+
+  <!-- Title -->
+  <text x="500" y="40" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#2c3e50">Monolithic Architecture - Online Food Ordering System</text>
+
+  <!-- Customer / Browser -->
+  <g transform="translate(50, 120)">
+    <rect x="0" y="0" width="200" height="120" rx="10" ry="10" fill="#3498db" stroke="#2980b9" stroke-width="2"/>
+    <text x="100" y="45" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="white">👤 Customer</text>
+    <text x="100" y="75" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="white">Web Browser</text>
+    <text x="100" y="100" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#d5f5ff">HTTP Requests</text>
+  </g>
+
+  <!-- Arrow from Customer to Frontend -->
+  <line x1="250" y1="180" x2="350" y2="180" stroke="#2c3e50" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+  <!-- Frontend -->
+  <g transform="translate(350, 120)">
+    <rect x="0" y="0" width="300" height="120" rx="10" ry="10" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+    <text x="150" y="45" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="white">🌐 Frontend</text>
+    <text x="150" y="75" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" fill="white">HTML, CSS, Bootstrap 5</text>
+    <text x="150" y="100" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#fadbd8">Templates rendered by Flask</text>
+  </g>
+
+  <!-- Arrow from Frontend to Flask App -->
+  <line x1="650" y1="180" x2="700" y2="180" stroke="#2c3e50" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+  <!-- Single Flask Application -->
+  <g transform="translate(200, 280)">
+    <rect x="0" y="0" width="600" height="300" rx="15" ry="15" fill="#ecf0f1" stroke="#bdc3c7" stroke-width="3"/>
+    <text x="300" y="35" text-anchor="middle" font-family="Arial, sans-serif" font-size="22" font-weight="bold" fill="#2c3e50">🐍 Single Flask Application (mono-app.py)</text>
+
+    <!-- Feature modules inside Flask app -->
+    <g transform="translate(20, 50)">
+      <!-- Row 1 -->
+      <rect x="0" y="0" width="180" height="70" rx="8" ry="8" fill="#3498db" stroke="#2980b9" stroke-width="1.5"/>
+      <text x="90" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">1. User Management</text>
+      <text x="90" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#d5f5ff">Register, Login, Profile</text>
+      <text x="90" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#d5f5ff">Session Management</text>
+
+      <rect x="200" y="0" width="180" height="70" rx="8" ry="8" fill="#2ecc71" stroke="#27ae60" stroke-width="1.5"/>
+      <text x="290" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">2. Restaurant Mgmt</text>
+      <text x="290" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#e8f8f5">List, Search Restaurants</text>
+      <text x="290" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#e8f8f5">Cuisine Filter</text>
+
+      <rect x="400" y="0" width="180" height="70" rx="8" ry="8" fill="#f39c12" stroke="#d35400" stroke-width="1.5"/>
+      <text x="490" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">3. Menu Management</text>
+      <text x="490" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#fef9e7">Food Items, Prices</text>
+      <text x="490" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#fef9e7">Descriptions</text>
+    </g>
+
+    <g transform="translate(20, 140)">
+      <!-- Row 2 -->
+      <rect x="0" y="0" width="180" height="70" rx="8" ry="8" fill="#9b59b6" stroke="#8e44ad" stroke-width="1.5"/>
+      <text x="90" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">4. Shopping Cart</text>
+      <text x="90" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#f4ecf7">Add, Remove, Update Qty</text>
+      <text x="90" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#f4ecf7">Calculate Total</text>
+
+      <rect x="200" y="0" width="180" height="70" rx="8" ry="8" fill="#e74c3c" stroke="#c0392b" stroke-width="1.5"/>
+      <text x="290" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">5. Order Management</text>
+      <text x="290" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#fadbd8">Place Orders</text>
+      <text x="290" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#fadbd8">Generate Order ID</text>
+
+      <rect x="400" y="0" width="180" height="70" rx="8" ry="8" fill="#1abc9c" stroke="#16a085" stroke-width="1.5"/>
+      <text x="490" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">6. Payment Mgmt</text>
+      <text x="490" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#e8f8f5">UPI, Card, COD</text>
+      <text x="490" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#e8f8f5">Transaction Status</text>
+    </g>
+
+    <g transform="translate(20, 230)">
+      <!-- Row 3 -->
+      <rect x="0" y="0" width="180" height="70" rx="8" ry="8" fill="#34495e" stroke="#2c3e50" stroke-width="1.5"/>
+      <text x="90" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">7. Order Tracking</text>
+      <text x="90" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#d5d8dc">Order History</text>
+      <text x="90" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#d5d8dc">Status Progress Bar</text>
+
+      <rect x="200" y="0" width="180" height="70" rx="8" ry="8" fill="#27ae60" stroke="#1e8449" stroke-width="1.5"/>
+      <text x="290" y="22" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="white">8. Delivery Mgmt</text>
+      <text x="290" y="42" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#e8f8f5">Assign Partner</text>
+      <text x="290" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" fill="#e8f8f5">Update Status</text>
+    </g>
+  </g>
+
+  <!-- Arrow from Flask App to Database -->
+  <line x1="500" y1="580" x2="500" y2="610" stroke="#2c3e50" stroke-width="3" marker-end="url(#arrowhead)"/>
+
+  <!-- Shared Database -->
+  <g transform="translate(300, 610)">
+    <rect x="0" y="0" width="400" height="70" rx="10" ry="10" fill="#8e44ad" stroke="#6c3483" stroke-width="2"/>
+    <text x="200" y="30" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="white">🗄️ Shared Database (food_ordering.db)</text>
+    <text x="200" y="55" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#f4ecf7">Tables: users, restaurants, foods, orders, order_items</text>
+  </g>
+
+  <!-- Arrow definitions -->
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#2c3e50"/>
+    </marker>
+  </defs>
+
+  <!-- Legend -->
+  <g transform="translate(50, 610)">
+    <text x="0" y="0" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#2c3e50">Feature Color Legend:</text>
+    <g transform="translate(0, 25)">
+      <rect x="0" y="0" width="20" height="12" rx="3" ry="3" fill="#3498db"/>
+      <text x="30" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">User Management</text>
+      <rect x="180" y="0" width="20" height="12" rx="3" ry="3" fill="#2ecc71"/>
+      <text x="210" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">Restaurant Management</text>
+      <rect x="380" y="0" width="20" height="12" rx="3" ry="3" fill="#f39c12"/>
+      <text x="410" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">Menu Management</text>
+    </g>
+    <g transform="translate(0, 50)">
+      <rect x="0" y="0" width="20" height="12" rx="3" ry="3" fill="#9b59b6"/>
+      <text x="30" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">Shopping Cart</text>
+      <rect x="180" y="0" width="20" height="12" rx="3" ry="3" fill="#e74c3c"/>
+      <text x="210" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">Order Management</text>
+      <rect x="380" y="0" width="20" height="12" rx="3" ry="3" fill="#1abc9c"/>
+      <text x="410" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">Payment Management</text>
+    </g>
+    <g transform="translate(0, 75)">
+      <rect x="0" y="0" width="20" height="12" rx="3" ry="3" fill="#34495e"/>
+      <text x="30" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">Order Tracking</text>
+      <rect x="180" y="0" width="20" height="12" rx="3" ry="3" fill="#27ae60"/>
+      <text x="210" y="9" font-family="Arial, sans-serif" font-size="11" fill="#2c3e50">Delivery Management</text>
+    </g>
+  </g>
+</svg>
