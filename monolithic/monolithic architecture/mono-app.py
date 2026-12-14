@@ -1,11 +1,21 @@
-from flask import Flask, request, redirect, url_for, session, render_template_string, flash
+from flask import Flask, request, redirect, url_for, session, render_template_string, flash, g
 import sqlite3
-import hashlib
 import uuid
+import os
 from functools import wraps
+from werkzeug.security import generate_password_hash, check_password_hash
+from flask_wtf.csrf import CSRFProtect
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = "food_ordering_secret_key"
+app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
+app.config["WTF_CSRF_ENABLED"] = True
+
+# Initialize CSRF protection
+csrf = CSRFProtect(app)
 
 DB = "food_ordering.db"
 
@@ -13,9 +23,10 @@ DB = "food_ordering.db"
 # ---------------- DATABASE ----------------
 
 def connect():
-    db = sqlite3.connect(DB)
-    db.row_factory = sqlite3.Row
-    return db
+    """Get database connection with context manager support"""
+    conn = sqlite3.connect(DB)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 def init_db():
@@ -27,7 +38,8 @@ def init_db():
         name TEXT,
         email TEXT UNIQUE,
         password TEXT,
-        address TEXT
+        address TEXT,
+        is_admin BOOLEAN DEFAULT 0
     );
 
     CREATE TABLE IF NOT EXISTS restaurants (
@@ -54,17 +66,33 @@ def init_db():
         payment_method TEXT,
         payment_status TEXT DEFAULT 'Pending',
         transaction_id TEXT,
-        delivery_partner TEXT
+        delivery_partner TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
     CREATE TABLE IF NOT EXISTS order_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        order_id INTEGER,
+        order_id TEXT,
         food_name TEXT,
         quantity INTEGER,
         price REAL
     );
     """)
+
+    # Add is_admin column if it doesn't exist (for existing databases)
+    try:
+        db.execute("ALTER TABLE users ADD COLUMN is_admin BOOLEAN DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass  # Column already exists
+
+    # Add created_at column to orders if it doesn't exist
+    try:
+        db.execute("ALTER TABLE orders ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+    except sqlite3.OperationalError:
+        pass
+
+    # Fix order_items.order_id type if needed (for existing databases)
+    # Note: SQLite doesn't support ALTER COLUMN TYPE directly, so we skip this for existing DBs
 
     if db.execute("SELECT COUNT(*) FROM restaurants").fetchone()[0] == 0:
         restaurants = [
@@ -106,9 +134,9 @@ def init_db():
 
     if not admin:
         db.execute(
-            "INSERT INTO users(name,email,password,address) VALUES(?,?,?,?)",
+            "INSERT INTO users(name,email,password,address,is_admin) VALUES(?,?,?,?,?)",
             ("Admin", "admin@food.com",
-             hashlib.sha256("admin123".encode()).hexdigest(), "Admin Office")
+             generate_password_hash("admin123"), "Admin Office", 1)
         )
 
     db.commit()
@@ -163,13 +191,17 @@ def page(content, **context):
       </div>
     </nav>
     <div class="container">
-        {% with messages = get_flashed_messages() %}
-          {% for message in messages %}
-            <div class="alert alert-info">{{message}}</div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'error' else 'info' if category == 'info' else 'warning' }} alert-dismissible fade show">
+              {{message}}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
           {% endfor %}
         {% endwith %}
         """ + content + """
     </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     </body>
     </html>
     """
@@ -221,9 +253,7 @@ def register():
     if request.method == "POST":
         name = request.form["name"]
         email = request.form["email"]
-        password = hashlib.sha256(
-            request.form["password"].encode()
-        ).hexdigest()
+        password = generate_password_hash(request.form["password"])
 
         db = connect()
         try:
@@ -232,16 +262,17 @@ def register():
                 (name, email, password)
             )
             db.commit()
-            flash("Registration successful. Please login.")
+            flash("Registration successful. Please login.", "success")
             return redirect("/login")
         except sqlite3.IntegrityError:
-            flash("Email already registered.")
+            flash("Email already registered.", "error")
         finally:
             db.close()
 
     return page("""
     <h2>Registration</h2>
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input class="form-control mb-2" name="name"
       placeholder="Full Name" required>
       <input class="form-control mb-2" type="email"
@@ -259,27 +290,27 @@ def register():
 def login():
     if request.method == "POST":
         email = request.form["email"]
-        password = hashlib.sha256(
-            request.form["password"].encode()
-        ).hexdigest()
+        password = request.form["password"]
 
         db = connect()
         user = db.execute(
-            "SELECT * FROM users WHERE email=? AND password=?",
-            (email, password)
+            "SELECT * FROM users WHERE email=?",
+            (email,)
         ).fetchone()
         db.close()
 
-        if user:
+        if user and check_password_hash(user["password"], password):
             session["user_id"] = user["id"]
             session["name"] = user["name"]
-            session["is_admin"] = email == "admin@food.com"
+            session["is_admin"] = bool(user["is_admin"])
+            flash("Login successful!", "success")
             return redirect("/")
-        flash("Invalid email or password.")
+        flash("Invalid email or password.", "error")
 
     return page("""
     <h2>Login</h2>
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input class="form-control mb-2" name="email"
       type="email" placeholder="Email" required>
       <input class="form-control mb-2" name="password"
@@ -293,6 +324,7 @@ def login():
 @app.route("/logout")
 def logout():
     session.clear()
+    flash("You have been logged out.", "info")
     return redirect("/")
 
 
@@ -322,6 +354,7 @@ def profile():
     return page("""
     <h2>My Profile</h2>
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Name</label>
       <input class="form-control mb-2" name="name"
       value="{{user.name}}" required>
@@ -362,6 +395,7 @@ def restaurant(rid):
           <p>{{f.description}}</p>
           <h5>₹{{f.price}}</h5>
           <form method="POST" action="/add/{{f.id}}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="number" name="quantity"
             value="1" min="1" class="form-control mb-2">
             <button class="btn btn-danger">Add to Cart</button>
@@ -435,6 +469,7 @@ def cart():
     return page("""
     <h2>Shopping Cart</h2>
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <table class="table table-bordered bg-white">
       <tr><th>Food</th><th>Price</th><th>Quantity</th><th>Total</th></tr>
       {% for item in items %}
@@ -517,6 +552,7 @@ def checkout():
     <h2>Checkout</h2>
     <h4>Total Amount: ₹{{total}}</h4>
     <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>Delivery Address</label>
       <textarea class="form-control mb-3"
       name="address" required>{{user.address or ''}}</textarea>
