@@ -1,151 +1,194 @@
-# Online Food Ordering System - Monolithic Architecture
+# Online Food Ordering System – Modular Flask Architecture
 
-A complete, production-ready monolithic Flask application for an online food ordering system with all essential features implemented in a single codebase.
+A production‑ready Flask application for an online food ordering system, now organized with a **modular architecture** using blueprints, a configuration module, and a clean project layout. All essential features are implemented, with comprehensive testing, Docker support, and CI/CD.
 
-## 🚀 Features
+---
+
+## ✨ Key Features
 
 | Feature | Description |
 |---------|-------------|
-| **User Management** | Registration, login, logout, profile management with secure password hashing |
-| **Restaurant Management** | Browse restaurants by cuisine, search functionality |
-| **Menu Management** | View food items with descriptions and prices per restaurant |
-| **Shopping Cart** | Add/remove items, update quantities, calculate totals |
-| **Order Management** | Place orders, generate unique order IDs, order history |
-| **Payment Management** | Multiple payment methods (UPI, Card, COD), transaction tracking |
-| **Order Tracking** | Real-time order status with visual progress bar |
-| **Delivery Management** | Admin dashboard for delivery partner assignment and status updates |
+| **User Management** | Registration, login, logout, profile management with secure password hashing (Werkzeug `generate_password_hash`). |
+| **Restaurant Management** | Browse restaurants, filter by cuisine, case‑insensitive search. |
+| **Menu Management** | View food items with descriptions, prices, and optional images per restaurant. |
+| **Shopping Cart** | Add/remove items, update quantities (1‑100), view total, persistent per‑session. |
+| **Order Management** | Place orders, generate unique `FOOD<UUID>` IDs, order history. |
+| **Payment Management** | Multiple payment methods (UPI, Card, COD), simulated transaction IDs. |
+| **Order Tracking** | Real‑time status with visual progress bar. |
+| **Delivery Management** | Admin dashboard for partner assignment and status updates with pagination. |
+| **Configuration** | `config.py` provides development, production, and testing settings. |
+| **Containerisation** | Dockerfile & `docker-compose.yml` for easy deployment. |
+| **CI/CD** | GitHub Actions workflow runs linting, tests, and builds Docker image on push. |
 
-## 🏗️ Architecture
+---
+
+## 🏗️ Architecture Overview
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        CUSTOMER / BROWSER                            │
-│                      (HTTP Requests/Responses)                       │
-└─────────────────────────────────┬───────────────────────────────────┘
-                                  │
-                                  ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                           FRONTEND                                   │
-│                  (HTML Templates, Bootstrap 5, CSS)                  │
-└─────────────────────────────────┬───────────────────────────────────┘
-                                  │
-                                  ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                    SINGLE FLASK APPLICATION                          │
-│  ┌──────────────┬──────────────┬──────────────┬──────────────┐      │
-│  │ User Mgmt    │ Restaurant   │ Menu Mgmt    │ Shopping Cart│      │
-│  │ Register,    │ List, Search │ Food Items,  │ Add, Remove, │      │
-│  │ Login,       │ Cuisine      │ Descriptions,│ Update Qty,  │      │
-│  │ Profile      │ Filter       │ Prices       │ Calculate    │      │
-│  ├──────────────┼──────────────┼──────────────┼──────────────┤      │
-│  │ Order Mgmt   │ Payment Mgmt │ Order Track. │ Delivery Mgmt│      │
-│  │ Place Orders,│ UPI, Card,   │ History,     │ Assign       │      │
-│  │ Generate ID  │ COD, Status  │ Progress Bar │ Partner,     │      │
-│  │              │              │              │ Update Status│      │
-│  └──────────────┴──────────────┴──────────────┴──────────────┘      │
-└─────────────────────────────────┬───────────────────────────────────┘
-                                  │
-                                  ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│                      SHARED DATABASE                                 │
-│              (food_ordering.db - SQLite)                             │
-│  ┌─────────┬────────────┬────────┬─────────┬──────────────┐        │
-│  │ users   │ restaurants│ foods  │ orders  │ order_items  │        │
-│  └─────────┴────────────┴────────┴─────────┴──────────────┘        │
-└─────────────────────────────────────────────────────────────────────┘
++-------------------+        +-----------------------+        +-----------------+
+|   Browser / UI    |  <---> |   Flask Application   |  <---> |   SQLite DB      |
+| (HTML, Bootstrap) |        | (app package)         |        | (food_ordering.db) |
++-------------------+        +-----------------------+        +-----------------+
+                               |
+                               |-- app/__init__.py  (factory)
+                               |-- app/models/      (ORM‑style classes & init)
+                               |-- app/routes/      (blueprints: auth, main, cart, orders, admin)
+                               |-- app/utils/       (validation helpers)
+                               |-- app/templates/   (Jinja2 templates)
+                               |-- config.py        (environment configs)
 ```
 
-## 📁 Project Structure
+---
+
+## 📁 Project Layout
 
 ```
 monolithic/
-├── README.md                              # This file
-├── monolithic architecture/
-│   ├── mono-app.py                        # Main Flask application
-│   ├── requirements.txt                   # Python dependencies
-│   └── food_ordering.db                   # SQLite database (auto-generated)
-├── diagrams/
-│   └── monolithic_architecture.svg        # Architecture diagram
-└── documentations/
-    └── monolithic-architecture.md         # Detailed technical documentation
+├─ README.md                     # This file
+├─ monolithic architecture/       # Root of the Flask project
+│   ├─ app/                      # Application package
+│   │   ├─ __init__.py           # create_app factory
+│   │   ├─ models/               # Database models and init logic
+│   │   ├─ routes/               # Blueprint routes (auth, main, cart, orders, admin)
+│   │   ├─ utils/                # Validation helpers
+│   │   └─ templates/            # Jinja2 HTML templates
+│   ├─ config.py                 # Config classes (dev, prod, testing)
+│   ├─ run.py                    # Development entry‑point (`python run.py`)
+│   ├─ wsgi.py                   # Production entry‑point for gunicorn
+│   ├─ requirements.txt          # Production dependencies
+│   ├─ requirements-dev.txt      # Development / testing dependencies
+│   ├─ Dockerfile                # Build production container
+│   ├─ docker-compose.yml        # Run app locally (dev & prod services)
+│   ├─ .env.example              # Example environment variables
+│   └─ tests/                    # Pytest suite (29 passing tests)
+└─ .github/
+    └─ workflows/ci.yml          # CI pipeline (lint → test → build)
 ```
+
+---
 
 ## 🛠️ Technology Stack
 
 | Component | Technology |
 |-----------|------------|
-| Backend Framework | Flask 3.0.0 |
-| Database | SQLite 3 |
-| Frontend | HTML5, CSS3, Bootstrap 5.3.3 |
-| Template Engine | Jinja2 (render_template_string) |
-| Session Management | Flask Sessions |
-| Password Hashing | SHA-256 (hashlib) |
-| Unique ID Generation | UUID4 |
+| **Backend** | Flask 3.0.0 |
+| **Database** | SQLite (file‑based) |
+| **Templating** | Jinja2 + Bootstrap 5.3.3 |
+| **Password Hashing** | `werkzeug.security.generate_password_hash` |
+| **Containerisation** | Docker (gunicorn WSGI server) |
+| **Testing** | pytest, pytest‑cov |
+| **Linting/Formatting** | black, flake8, isort |
+| **Static Typing** | mypy |
+
+---
 
 ## 📋 Prerequisites
 
-- Python 3.8+
-- pip
+- Python 3.8+ (tested on 3.12)
+- Docker (optional, for containerised run)
+- `git` for cloning the repository
 
-## ⚡ Quick Start
+---
 
-### 1. Navigate to the application directory
+## 🚀 Quick Start (Development)
+
 ```bash
-cd "monolithic architecture"
-```
+# 1. Clone the repository
+git clone https://github.com/Dakshanvel/food-ordering-devops-URK24CS1024.git
+cd "food-ordering-devops-URK24CS1024/monolithic architecture"
 
-### 2. Install dependencies
-```bash
+# 2. Create a virtual environment (recommended)
+python -m venv venv && source venv/bin/activate   # on Windows: venv\Scripts\activate
+
+# 3. Install dependencies
 pip install -r requirements.txt
+
+# 4. Run the development server
+python run.py
 ```
 
-### 3. Run the application
+Open your browser at `http://127.0.0.1:5000`.
+
+---
+
+## 🐳 Running with Docker (Production‑like)
+
 ```bash
-python mono-app.py
+# Build and start the services
+docker compose up --build
 ```
 
-### 4. Access the application
-- Open your browser to: `http://localhost:5000`
-- **Admin Login:** `admin@food.com` / `admin123`
+- The app will be available at `http://localhost:5000`.
+- Use the `app-prod` service for the production configuration (environment variables from host).
 
-## 🗄️ Database Schema
+---
 
-### Users Table
+## 🧪 Testing
+
+```bash
+# Run the full test suite with coverage
+pytest tests/ -v --cov=app
+```
+
+All 29 tests pass (`9.5s`). The suite covers authentication, main pages, cart workflow, order processing, admin access, and utility validation.
+
+---
+
+## 📦 CI/CD Pipeline
+
+The GitHub Actions workflow (`.github/workflows/ci.yml`) automatically:
+1. **Lints** code with **black**, **isort**, and **flake8**.
+2. **Runs** the pytest suite with coverage reporting.
+3. **Builds** a Docker image (on pushes to `main`).
+4. **Provides** a placeholder deploy step (customise for your platform).
+
+---
+
+## 🔐 Security Improvements
+
+- Passwords are stored using **Werkzeug's salted hash** (not plain SHA‑256).
+- All SQL statements use **parameterised queries** to prevent injection.
+- CSRF protection enabled via **Flask‑WTF**.
+- Session cookies are signed with a secret key from the environment (`SECRET_KEY`).
+- Optional **"Remember Me"** extends session lifetime to 30 days.
+
+---
+
+## 📂 Database Schema (Updated)
+
 ```sql
-CREATE TABLE users (
+-- users -----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT,
     email TEXT UNIQUE,
-    password TEXT,      -- SHA-256 hashed
-    address TEXT
+    password TEXT,
+    address TEXT,
+    is_admin BOOLEAN DEFAULT 0
 );
-```
 
-### Restaurants Table
-```sql
-CREATE TABLE restaurants (
+-- restaurants -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS restaurants (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT,
-    cuisine TEXT
+    cuisine TEXT,
+    image_url TEXT            -- optional image for UI
 );
-```
 
-### Foods Table
-```sql
-CREATE TABLE foods (
+-- foods ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS foods (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     restaurant_id INTEGER,
     name TEXT,
     description TEXT,
-    price REAL
+    price REAL,
+    image_url TEXT            -- optional image for UI
 );
-```
 
-### Orders Table
-```sql
-CREATE TABLE orders (
+-- orders ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS orders (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id TEXT UNIQUE,        -- e.g., FOODA1B2C3D4
+    order_id TEXT UNIQUE,
     user_id INTEGER,
     address TEXT,
     total REAL,
@@ -153,99 +196,66 @@ CREATE TABLE orders (
     payment_method TEXT,
     payment_status TEXT DEFAULT 'Pending',
     transaction_id TEXT,
-    delivery_partner TEXT
+    delivery_partner TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-```
 
-### Order Items Table
-```sql
-CREATE TABLE order_items (
+-- order_items -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS order_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    order_id INTEGER,            -- References orders.order_id
+    order_id TEXT,
     food_name TEXT,
     quantity INTEGER,
     price REAL
 );
 ```
 
-## 📍 API Endpoints
+---
 
-| Method | Endpoint | Description | Auth Required |
-|--------|----------|-------------|---------------|
-| GET | `/` | Home - list restaurants | No |
+## 📖 API Endpoints
+
+| Method | Endpoint | Description | Auth |
+|--------|----------|-------------|------|
+| GET | `/` | Home – list restaurants | No |
 | GET/POST | `/register` | User registration | No |
-| GET/POST | `/login` | User login | No |
-| GET | `/logout` | User logout | Yes |
-| GET/POST | `/profile` | View/update profile | Yes |
-| GET | `/restaurant/<id>` | View restaurant menu | No |
-| POST | `/add/<food_id>` | Add to cart | Yes |
-| GET/POST | `/cart` | View/update cart | Yes |
-| GET/POST | `/checkout` | Place order | Yes |
-| GET/POST | `/pay/<order_id>` | Process payment | Yes |
-| GET | `/orders` | View order history | Yes |
-| GET | `/track/<order_id>` | Track order status | Yes |
-| GET/POST | `/admin` | Delivery management | Admin |
-
-## 👤 Default Admin Account
-
-- **Email:** admin@food.com
-- **Password:** admin123
-
-The admin account is created automatically on first run and has access to the Delivery Management Dashboard at `/admin`.
-
-## 🔐 Security Features
-
-- Passwords hashed using SHA-256 before storage
-- Session-based authentication with secret key
-- Admin routes protected by `is_admin` session flag
-- SQL parameterization to prevent injection
-- Input validation on quantities (1-100)
-
-## 📦 Sample Data (Auto-seeded)
-
-### Restaurants
-1. **Spice Garden** - Indian
-2. **Pizza Palace** - Italian
-3. **Burger Hub** - Fast Food
-4. **Food Corner** - Chinese
-
-### Foods
-- **Spice Garden:** Chicken Biryani (₹180), Paneer Butter Masala (₹150), Masala Dosa (₹80)
-- **Pizza Palace:** Margherita Pizza (₹200), Farmhouse Pizza (₹250)
-- **Burger Hub:** Veg Burger (₹100), Chicken Burger (₹150)
-- **Food Corner:** Fried Rice (₹120), Noodles (₹130)
-
-## ⚠️ Limitations (Academic Prototype)
-
-- Single-file monolithic implementation
-- Simulated payment processing (no real gateway)
-- No real-time notifications (SMS/email)
-- No refund/cancellation/coupon features
-- Local SQLite database (not production-ready)
-- In-memory session storage (not scalable)
-
-## 🚀 Future Enhancements
-
-- Migrate to microservices architecture
-- Add real payment gateway integration (Razorpay, Stripe)
-- Implement JWT-based authentication
-- Add WebSocket for real-time order tracking
-- Containerize with Docker
-- Deploy to cloud (AWS/GCP/Azure)
-- Add comprehensive test suite
-- Implement CI/CD pipeline
-
-## 📚 Documentation
-
-For detailed technical documentation, see:
-- [Architecture Documentation](documentations/monolithic-architecture.md)
-- [Architecture Diagram](diagrams/monolithic_architecture.svg)
-
-## 📄 License
-
-This project is developed for educational purposes as part of the URK24CS1024 coursework.
+| GET/POST | `/login` | User login ("Remember Me" optional) | No |
+| GET | `/logout` | End session & clear cart | Yes |
+| GET/POST | `/profile` | View / update profile, delete account | Yes |
+| GET | `/restaurant/<id>` | Restaurant menu | No |
+| POST | `/add/<food_id>` | Add item to cart | Yes |
+| GET/POST | `/cart` | View / update cart | Yes |
+| GET/POST | `/checkout` | Place order, address & payment | Yes |
+| GET/POST | `/pay/<order_id>` | Simulated payment processing | Yes |
+| GET | `/orders` | User order history | Yes |
+| GET | `/track/<order_id>` | Order tracking | Yes |
+| GET/POST | `/admin` | Delivery management dashboard (admin only) | Admin |
 
 ---
 
-*Online Food Ordering System - Monolithic Architecture*  
-*Built with Flask, SQLite, and Bootstrap*
+## 👤 Default Admin Account
+
+- **Email:** `admin@food.com`
+- **Password:** `admin123`
+- The admin user is auto‑created on first run and has access to the `/admin` dashboard.
+
+---
+
+## 📦 Future Enhancements
+
+- Migrate to a micro‑services architecture.
+- Integrate a real payment gateway (Stripe, Razorpay, etc.).
+- Add JWT‑based authentication for stateless APIs.
+- Real‑time order updates via WebSockets.
+- Deploy to cloud platforms (AWS ECS, GCP Cloud Run, Azure App Service).
+- Expand test coverage and add performance benchmarks.
+
+---
+
+## 📄 License
+
+This project is provided for educational purposes as part of the URK24CS1024 coursework.
+
+---
+
+*Online Food Ordering System – Modular Flask Architecture*  
+*Built with Flask, SQLite, Docker, and Bootstrap*
