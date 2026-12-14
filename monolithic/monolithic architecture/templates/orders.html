@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}My Orders{% endblock %}
+
+{% block content %}
+<h2>My Orders</h2>
+{% for o in orders %}
+<div class="card p-3">
+  <h5>Order ID: {{ o.order_id }}</h5>
+  <p>Amount: ₹{{ o.total }}</p>
+  <p>Status: {{ o.status }}</p>
+  <p>Payment: {{ o.payment_status }}</p>
+  <a class="btn btn-danger" href="/track/{{ o.order_id }}">Track Order</a>
+</div>
+{% else %}
+<p>No orders yet.</p>
+{% endfor %}
+{% endblock %}

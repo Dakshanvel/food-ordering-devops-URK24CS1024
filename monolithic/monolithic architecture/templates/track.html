@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Order Tracking{% endblock %}
+
+{% block content %}
+<h2>Order Tracking</h2>
+<h5>Order ID: {{ order.order_id }}</h5>
+<h4 class="text-success">{{ order.status }}</h4>
+<p>Payment: {{ order.payment_status }}</p>
+<p>Transaction ID: {{ order.transaction_id or 'Not available' }}</p>
+<p>Delivery Partner: {{ order.delivery_partner or 'Not assigned' }}</p>
+
+<h5>Order Items</h5>
+{% for i in items %}
+  <p>{{ i.food_name }} × {{ i.quantity }} - ₹{{ i.price * i.quantity }}</p>
+{% endfor %}
+
+<h5>Delivery Address</h5>
+<p>{{ order.address }}</p>
+
+<div class="progress mt-3" style="height:25px">
+  {% set stages = ['Received','Preparing','Picked Up','Delivered'] %}
+  {% set index = stages.index(order.status) if order.status in stages else 0 %}
+  <div class="progress-bar bg-success" style="width:{{ ((index+1)*25) }}%">
+    {{ order.status }}
+  </div>
+</div>
+{% endblock %}

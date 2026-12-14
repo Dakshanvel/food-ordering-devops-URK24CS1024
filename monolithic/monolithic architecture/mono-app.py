@@ -1,7 +1,8 @@
-from flask import Flask, request, redirect, url_for, session, render_template_string, flash, g
+from flask import Flask, request, redirect, url_for, session, render_template, flash, g
 import sqlite3
 import uuid
 import os
+import re
 from functools import wraps
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_wtf.csrf import CSRFProtect
@@ -13,6 +14,7 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
 app.config["WTF_CSRF_ENABLED"] = True
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 # Initialize CSRF protection
 csrf = CSRFProtect(app)
@@ -22,15 +24,26 @@ DB = "food_ordering.db"
 
 # ---------------- DATABASE ----------------
 
-def connect():
-    """Get database connection with context manager support"""
-    conn = sqlite3.connect(DB)
-    conn.row_factory = sqlite3.Row
-    return conn
+def get_db():
+    """Get database connection from Flask's g object (per-request)"""
+    if "db" not in g:
+        g.db = sqlite3.connect(DB)
+        g.db.row_factory = sqlite3.Row
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(error):
+    """Close database connection at end of request"""
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
 
 
 def init_db():
-    db = connect()
+    """Initialize database schema"""
+    db = sqlite3.connect(DB)
+    db.row_factory = sqlite3.Row
 
     db.executescript("""
     CREATE TABLE IF NOT EXISTS users (
@@ -91,9 +104,6 @@ def init_db():
     except sqlite3.OperationalError:
         pass
 
-    # Fix order_items.order_id type if needed (for existing databases)
-    # Note: SQLite doesn't support ALTER COLUMN TYPE directly, so we skip this for existing DBs
-
     if db.execute("SELECT COUNT(*) FROM restaurants").fetchone()[0] == 0:
         restaurants = [
             ("Spice Garden", "Indian"),
@@ -143,6 +153,60 @@ def init_db():
     db.close()
 
 
+# ---------------- VALIDATION HELPERS ----------------
+
+def validate_name(name: str) -> tuple[bool, str]:
+    """Validate name field"""
+    if not name or not name.strip():
+        return False, "Name is required"
+    if len(name.strip()) > 100:
+        return False, "Name must be 100 characters or less"
+    return True, ""
+
+
+def validate_email(email: str) -> tuple[bool, str]:
+    """Validate email field"""
+    if not email or not email.strip():
+        return False, "Email is required"
+    if len(email) > 255:
+        return False, "Email must be 255 characters or less"
+    email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    if not re.match(email_pattern, email):
+        return False, "Invalid email format"
+    return True, ""
+
+
+def validate_password(password: str) -> tuple[bool, str]:
+    """Validate password field"""
+    if not password:
+        return False, "Password is required"
+    if len(password) < 8:
+        return False, "Password must be at least 8 characters"
+    if len(password) > 128:
+        return False, "Password must be 128 characters or less"
+    return True, ""
+
+
+def validate_address(address: str) -> tuple[bool, str]:
+    """Validate address field"""
+    if address and len(address) > 500:
+        return False, "Address must be 500 characters or less"
+    return True, ""
+
+
+def validate_quantity(qty: str) -> tuple[bool, str, int]:
+    """Validate quantity field"""
+    try:
+        qty_int = int(qty)
+        if qty_int < 0:
+            return False, "Quantity cannot be negative", 0
+        if qty_int > 100:
+            return False, "Quantity cannot exceed 100", 0
+        return True, "", qty_int
+    except (ValueError, TypeError):
+        return False, "Invalid quantity", 0
+
+
 # ---------------- HELPERS ----------------
 
 def login_required(func):
@@ -154,96 +218,22 @@ def login_required(func):
     return wrapper
 
 
-def page(content, **context):
-    template = """
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <title>Food Ordering System</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-        rel="stylesheet">
-        <style>
-            body {background:#f5f5f5;}
-            .navbar {background:#e74c3c;}
-            .navbar a {color:white !important;}
-            .card {margin-bottom:15px;}
-            .container {margin-top:25px;}
-        </style>
-    </head>
-    <body>
-    <nav class="navbar navbar-expand-lg navbar-dark">
-      <div class="container-fluid">
-        <a class="navbar-brand" href="/">FoodExpress</a>
-        <div class="navbar-nav">
-          <a class="nav-link" href="/">Restaurants</a>
-          <a class="nav-link" href="/cart">Cart</a>
-          <a class="nav-link" href="/orders">My Orders</a>
-          <a class="nav-link" href="/profile">Profile</a>
-          <a class="nav-link" href="/admin">Delivery Admin</a>
-          {% if session.get('user_id') %}
-          <a class="nav-link" href="/logout">Logout</a>
-          {% else %}
-          <a class="nav-link" href="/login">Login</a>
-          <a class="nav-link" href="/register">Register</a>
-          {% endif %}
-        </div>
-      </div>
-    </nav>
-    <div class="container">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-          {% for category, message in messages %}
-            <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'error' else 'info' if category == 'info' else 'warning' }} alert-dismissible fade show">
-              {{message}}
-              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-          {% endfor %}
-        {% endwith %}
-        """ + content + """
-    </div>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    </body>
-    </html>
-    """
-    return render_template_string(template, **context)
-
-
 # ---------------- HOME / RESTAURANTS ----------------
 
 @app.route("/")
 def home():
-    db = connect()
-    search = request.args.get("search", "")
+    db = get_db()
+    search = request.args.get("search", "").strip()
 
-    restaurants = db.execute(
-        "SELECT * FROM restaurants WHERE name LIKE ? OR cuisine LIKE ?",
-        (f"%{search}%", f"%{search}%")
-    ).fetchall()
+    if search:
+        restaurants = db.execute(
+            "SELECT * FROM restaurants WHERE name LIKE ? OR cuisine LIKE ?",
+            (f"%{search}%", f"%{search}%")
+        ).fetchall()
+    else:
+        restaurants = db.execute("SELECT * FROM restaurants").fetchall()
 
-    db.close()
-
-    return page("""
-    <h2>Find Your Favourite Food</h2>
-
-    <form class="d-flex mb-4">
-        <input class="form-control" name="search"
-        placeholder="Search restaurants or cuisine">
-        <button class="btn btn-danger">Search</button>
-    </form>
-
-    <div class="row">
-    {% for r in restaurants %}
-      <div class="col-md-4">
-        <div class="card p-3">
-          <h4>{{r.name}}</h4>
-          <p>{{r.cuisine}}</p>
-          <a class="btn btn-danger"
-          href="/restaurant/{{r.id}}">View Menu</a>
-        </div>
-      </div>
-    {% endfor %}
-    </div>
-    """, restaurants=restaurants)
+    return render_template("home.html", restaurants=restaurants, search=search)
 
 
 # ---------------- REGISTRATION ----------------
@@ -251,37 +241,41 @@ def home():
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
-        name = request.form["name"]
-        email = request.form["email"]
-        password = generate_password_hash(request.form["password"])
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
 
-        db = connect()
+        # Validation
+        valid, msg = validate_name(name)
+        if not valid:
+            flash(msg, "error")
+            return render_template("register.html")
+
+        valid, msg = validate_email(email)
+        if not valid:
+            flash(msg, "error")
+            return render_template("register.html")
+
+        valid, msg = validate_password(password)
+        if not valid:
+            flash(msg, "error")
+            return render_template("register.html")
+
+        password_hash = generate_password_hash(password)
+
+        db = get_db()
         try:
             db.execute(
                 "INSERT INTO users(name,email,password) VALUES(?,?,?)",
-                (name, email, password)
+                (name, email, password_hash)
             )
             db.commit()
             flash("Registration successful. Please login.", "success")
             return redirect("/login")
         except sqlite3.IntegrityError:
             flash("Email already registered.", "error")
-        finally:
-            db.close()
 
-    return page("""
-    <h2>Registration</h2>
-    <form method="POST">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input class="form-control mb-2" name="name"
-      placeholder="Full Name" required>
-      <input class="form-control mb-2" type="email"
-      name="email" placeholder="Email" required>
-      <input class="form-control mb-2" type="password"
-      name="password" placeholder="Password" required>
-      <button class="btn btn-danger">Register</button>
-    </form>
-    """)
+    return render_template("register.html")
 
 
 # ---------------- LOGIN ----------------
@@ -289,15 +283,18 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        email = request.form["email"]
-        password = request.form["password"]
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
 
-        db = connect()
+        if not email or not password:
+            flash("Email and password are required.", "error")
+            return render_template("login.html")
+
+        db = get_db()
         user = db.execute(
             "SELECT * FROM users WHERE email=?",
             (email,)
         ).fetchone()
-        db.close()
 
         if user and check_password_hash(user["password"], password):
             session["user_id"] = user["id"]
@@ -305,20 +302,10 @@ def login():
             session["is_admin"] = bool(user["is_admin"])
             flash("Login successful!", "success")
             return redirect("/")
+
         flash("Invalid email or password.", "error")
 
-    return page("""
-    <h2>Login</h2>
-    <form method="POST">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input class="form-control mb-2" name="email"
-      type="email" placeholder="Email" required>
-      <input class="form-control mb-2" name="password"
-      type="password" placeholder="Password" required>
-      <button class="btn btn-danger">Login</button>
-    </form>
-    <p class="mt-3">Admin: admin@food.com / admin123</p>
-    """)
+    return render_template("login.html")
 
 
 @app.route("/logout")
@@ -333,46 +320,43 @@ def logout():
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
-    db = connect()
+    db = get_db()
 
     if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        address = request.form.get("address", "").strip()
+
+        valid, msg = validate_name(name)
+        if not valid:
+            flash(msg, "error")
+            return redirect("/profile")
+
+        valid, msg = validate_address(address)
+        if not valid:
+            flash(msg, "error")
+            return redirect("/profile")
+
         db.execute(
             "UPDATE users SET name=?, address=? WHERE id=?",
-            (request.form["name"], request.form["address"],
-             session["user_id"])
+            (name, address, session["user_id"])
         )
         db.commit()
-        session["name"] = request.form["name"]
-        flash("Profile updated.")
+        session["name"] = name
+        flash("Profile updated.", "success")
 
     user = db.execute(
         "SELECT * FROM users WHERE id=?",
         (session["user_id"],)
     ).fetchone()
-    db.close()
 
-    return page("""
-    <h2>My Profile</h2>
-    <form method="POST">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Name</label>
-      <input class="form-control mb-2" name="name"
-      value="{{user.name}}" required>
-      <label>Email</label>
-      <input class="form-control mb-2" value="{{user.email}}" disabled>
-      <label>Delivery Address</label>
-      <textarea class="form-control mb-2"
-      name="address">{{user.address or ''}}</textarea>
-      <button class="btn btn-danger">Update Profile</button>
-    </form>
-    """, user=user)
+    return render_template("profile.html", user=user)
 
 
 # ---------------- FOOD MENU ----------------
 
 @app.route("/restaurant/<int:rid>")
 def restaurant(rid):
-    db = connect()
+    db = get_db()
     restaurant = db.execute(
         "SELECT * FROM restaurants WHERE id=?", (rid,)
     ).fetchone()
@@ -380,31 +364,11 @@ def restaurant(rid):
     foods = db.execute(
         "SELECT * FROM foods WHERE restaurant_id=?", (rid,)
     ).fetchall()
-    db.close()
 
     if not restaurant:
         return "Restaurant not found", 404
 
-    return page("""
-    <h2>{{restaurant.name}} - Menu</h2>
-    <div class="row">
-    {% for f in foods %}
-      <div class="col-md-4">
-        <div class="card p-3">
-          <h5>{{f.name}}</h5>
-          <p>{{f.description}}</p>
-          <h5>₹{{f.price}}</h5>
-          <form method="POST" action="/add/{{f.id}}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="number" name="quantity"
-            value="1" min="1" class="form-control mb-2">
-            <button class="btn btn-danger">Add to Cart</button>
-          </form>
-        </div>
-      </div>
-    {% endfor %}
-    </div>
-    """, restaurant=restaurant, foods=foods)
+    return render_template("restaurant.html", restaurant=restaurant, foods=foods)
 
 
 # ---------------- SHOPPING CART ----------------
@@ -412,22 +376,25 @@ def restaurant(rid):
 @app.route("/add/<int:fid>", methods=["POST"])
 @login_required
 def add_cart(fid):
-    db = connect()
+    db = get_db()
     food = db.execute(
         "SELECT * FROM foods WHERE id=?", (fid,)
     ).fetchone()
-    db.close()
 
     if not food:
         return "Food not found", 404
 
+    valid, msg, quantity = validate_quantity(request.form.get("quantity", "1"))
+    if not valid:
+        flash(msg, "error")
+        return redirect(f"/restaurant/{food['restaurant_id']}")
+
     cart = session.get("cart", {})
     key = str(fid)
-    quantity = max(1, min(100, int(request.form.get("quantity", 1))))
 
     cart[key] = cart.get(key, 0) + quantity
     session["cart"] = cart
-    flash("Food added to cart.")
+    flash("Food added to cart.", "success")
     return redirect("/cart")
 
 
@@ -439,12 +406,16 @@ def cart():
         for fid in list(cart_data):
             value = request.form.get("qty_" + fid)
             if value is not None:
-                cart_data[fid] = max(0, min(100, int(value)))
-                if cart_data[fid] == 0:
-                    del cart_data[fid]
+                valid, msg, qty = validate_quantity(value)
+                if valid:
+                    cart_data[fid] = qty
+                    if cart_data[fid] == 0:
+                        del cart_data[fid]
+                else:
+                    flash(f"Invalid quantity for item {fid}: {msg}", "error")
         session["cart"] = cart_data
 
-    db = connect()
+    db = get_db()
     items = []
     total = 0
 
@@ -464,31 +435,7 @@ def cart():
                 "subtotal": subtotal
             })
 
-    db.close()
-
-    return page("""
-    <h2>Shopping Cart</h2>
-    <form method="POST">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <table class="table table-bordered bg-white">
-      <tr><th>Food</th><th>Price</th><th>Quantity</th><th>Total</th></tr>
-      {% for item in items %}
-      <tr>
-        <td>{{item.name}}</td>
-        <td>₹{{item.price}}</td>
-        <td><input type="number" min="0" max="100"
-        name="qty_{{item.id}}" value="{{item.qty}}"
-        class="form-control"></td>
-        <td>₹{{item.subtotal}}</td>
-      </tr>
-      {% endfor %}
-    </table>
-    <button class="btn btn-secondary">Update Cart</button>
-    </form>
-
-    <h4 class="mt-3">Grand Total: ₹{{total}}</h4>
-    <a href="/checkout" class="btn btn-danger">Proceed to Checkout</a>
-    """, items=items, total=total)
+    return render_template("cart.html", items=items, total=total)
 
 
 # ---------------- ORDER PLACEMENT ----------------
@@ -499,10 +446,10 @@ def checkout():
     cart_data = session.get("cart", {})
 
     if not cart_data:
-        flash("Your cart is empty.")
+        flash("Your cart is empty.", "error")
         return redirect("/cart")
 
-    db = connect()
+    db = get_db()
     total = 0
 
     for fid, qty in cart_data.items():
@@ -517,8 +464,17 @@ def checkout():
     ).fetchone()
 
     if request.method == "POST":
-        address = request.form["address"]
-        method = request.form["payment"]
+        address = request.form.get("address", "").strip()
+        method = request.form.get("payment", "")
+
+        valid, msg = validate_address(address)
+        if not valid:
+            flash(msg, "error")
+            return render_template("checkout.html", total=total, user=user)
+
+        if method not in ("UPI", "Card", "COD"):
+            flash("Invalid payment method.", "error")
+            return render_template("checkout.html", total=total, user=user)
 
         order_id = "FOOD" + uuid.uuid4().hex[:8].upper()
 
@@ -542,31 +498,10 @@ def checkout():
 
         db.commit()
         session.pop("cart", None)
-        db.close()
 
         return redirect("/pay/" + order_id)
 
-    db.close()
-
-    return page("""
-    <h2>Checkout</h2>
-    <h4>Total Amount: ₹{{total}}</h4>
-    <form method="POST">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Delivery Address</label>
-      <textarea class="form-control mb-3"
-      name="address" required>{{user.address or ''}}</textarea>
-
-      <label>Payment Method</label>
-      <select name="payment" class="form-control mb-3">
-        <option value="UPI">UPI</option>
-        <option value="Card">Credit / Debit Card</option>
-        <option value="COD">Cash on Delivery</option>
-      </select>
-
-      <button class="btn btn-danger">Place Order</button>
-    </form>
-    """, total=total, user=user)
+    return render_template("checkout.html", total=total, user=user)
 
 
 # ---------------- ONLINE PAYMENT ----------------
@@ -574,14 +509,13 @@ def checkout():
 @app.route("/pay/<order_id>", methods=["GET", "POST"])
 @login_required
 def pay(order_id):
-    db = connect()
+    db = get_db()
     order = db.execute(
         "SELECT * FROM orders WHERE order_id=? AND user_id=?",
         (order_id, session["user_id"])
     ).fetchone()
 
     if not order:
-        db.close()
         return "Order not found", 404
 
     if request.method == "POST":
@@ -600,20 +534,9 @@ def pay(order_id):
         """, (status, transaction, order_id))
 
         db.commit()
-        db.close()
         return redirect("/track/" + order_id)
 
-    db.close()
-
-    return page("""
-    <h2>Payment</h2>
-    <h4>Order ID: {{order.order_id}}</h4>
-    <h4>Amount: ₹{{order.total}}</h4>
-    <p>Payment Method: {{order.payment_method}}</p>
-    <form method="POST">
-      <button class="btn btn-success">Confirm Payment</button>
-    </form>
-    """, order=order)
+    return render_template("pay.html", order=order)
 
 
 # ---------------- MY ORDERS ----------------
@@ -621,28 +544,13 @@ def pay(order_id):
 @app.route("/orders")
 @login_required
 def orders():
-    db = connect()
+    db = get_db()
     orders = db.execute(
         "SELECT * FROM orders WHERE user_id=? ORDER BY id DESC",
         (session["user_id"],)
     ).fetchall()
-    db.close()
 
-    return page("""
-    <h2>My Orders</h2>
-    {% for o in orders %}
-    <div class="card p-3">
-      <h5>Order ID: {{o.order_id}}</h5>
-      <p>Amount: ₹{{o.total}}</p>
-      <p>Status: {{o.status}}</p>
-      <p>Payment: {{o.payment_status}}</p>
-      <a class="btn btn-danger"
-      href="/track/{{o.order_id}}">Track Order</a>
-    </div>
-    {% else %}
-    <p>No orders yet.</p>
-    {% endfor %}
-    """, orders=orders)
+    return render_template("orders.html", orders=orders)
 
 
 # ---------------- ORDER TRACKING ----------------
@@ -650,7 +558,7 @@ def orders():
 @app.route("/track/<order_id>")
 @login_required
 def track(order_id):
-    db = connect()
+    db = get_db()
     order = db.execute(
         "SELECT * FROM orders WHERE order_id=? AND user_id=?",
         (order_id, session["user_id"])
@@ -661,36 +569,10 @@ def track(order_id):
         (order_id,)
     ).fetchall() if order else []
 
-    db.close()
-
     if not order:
         return "Order not found", 404
 
-    return page("""
-    <h2>Order Tracking</h2>
-    <h5>Order ID: {{order.order_id}}</h5>
-    <h4 class="text-success">{{order.status}}</h4>
-    <p>Payment: {{order.payment_status}}</p>
-    <p>Transaction ID: {{order.transaction_id or 'Not available'}}</p>
-    <p>Delivery Partner: {{order.delivery_partner or 'Not assigned'}}</p>
-
-    <h5>Order Items</h5>
-    {% for i in items %}
-      <p>{{i.food_name}} × {{i.quantity}} - ₹{{i.price * i.quantity}}</p>
-    {% endfor %}
-
-    <h5>Delivery Address</h5>
-    <p>{{order.address}}</p>
-
-    <div class="progress mt-3" style="height:25px">
-      {% set stages = ['Received','Preparing','Picked Up','Delivered'] %}
-      {% set index = stages.index(order.status) if order.status in stages else 0 %}
-      <div class="progress-bar bg-success"
-      style="width:{{((index+1)*25)}}%">
-        {{order.status}}
-      </div>
-    </div>
-    """, order=order, items=items)
+    return render_template("track.html", order=order, items=items)
 
 
 # ---------------- DELIVERY MANAGEMENT ----------------
@@ -701,66 +583,37 @@ def admin():
     if not session.get("is_admin"):
         return "Access Denied: Admin only", 403
 
-    db = connect()
+    db = get_db()
 
     if request.method == "POST":
-        db.execute("""
-        UPDATE orders
-        SET status=?, delivery_partner=?
-        WHERE order_id=?
-        """, (
-            request.form["status"],
-            request.form["partner"],
-            request.form["order_id"]
-        ))
-        db.commit()
-        flash("Delivery details updated.")
+        order_id = request.form.get("order_id", "").strip()
+        status = request.form.get("status", "").strip()
+        partner = request.form.get("partner", "").strip()
+
+        valid_statuses = ["Received", "Preparing", "Picked Up", "Delivered"]
+        if status not in valid_statuses:
+            flash("Invalid status.", "error")
+        elif len(partner) > 100:
+            flash("Partner name must be 100 characters or less.", "error")
+        else:
+            db.execute("""
+            UPDATE orders
+            SET status=?, delivery_partner=?
+            WHERE order_id=?
+            """, (status, partner, order_id))
+            db.commit()
+            flash("Delivery details updated.", "success")
 
     orders = db.execute(
         "SELECT * FROM orders ORDER BY id DESC"
     ).fetchall()
 
-    db.close()
-
-    return page("""
-    <h2>Delivery Management Dashboard</h2>
-
-    {% for o in orders %}
-    <div class="card p-3">
-      <h5>Order: {{o.order_id}}</h5>
-      <p>Customer ID: {{o.user_id}}</p>
-      <p>Address: {{o.address}}</p>
-      <p>Current Status: {{o.status}}</p>
-      <p>Partner: {{o.delivery_partner or 'Not assigned'}}</p>
-
-      <form method="POST">
-        <input type="hidden" name="order_id"
-        value="{{o.order_id}}">
-
-        <label>Delivery Partner</label>
-        <input class="form-control mb-2" name="partner"
-        value="{{o.delivery_partner or ''}}"
-        placeholder="Partner name" required>
-
-        <label>Update Status</label>
-        <select class="form-control mb-2" name="status">
-          <option>Received</option>
-          <option>Preparing</option>
-          <option>Picked Up</option>
-          <option>Delivered</option>
-        </select>
-
-        <button class="btn btn-danger">Update Delivery</button>
-      </form>
-    </div>
-    {% else %}
-    <p>No orders available.</p>
-    {% endfor %}
-    """, orders=orders)
+    return render_template("admin.html", orders=orders)
 
 
 # ---------------- START APPLICATION ----------------
 
 if __name__ == "__main__":
     init_db()
-    app.run(debug=True)
+    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
+    app.run(debug=debug_mode)

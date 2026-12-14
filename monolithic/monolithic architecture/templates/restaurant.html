@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}{{ restaurant.name }} - Menu{% endblock %}
+
+{% block content %}
+<h2>{{ restaurant.name }} - Menu</h2>
+<div class="row">
+{% for f in foods %}
+  <div class="col-md-4">
+    <div class="card p-3">
+      <h5>{{ f.name }}</h5>
+      <p>{{ f.description }}</p>
+      <h5>₹{{ f.price }}</h5>
+      <form method="POST" action="/add/{{ f.id }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label">Quantity</label>
+          <input type="number" name="quantity" value="1" min="1" max="100" class="form-control">
+        </div>
+        <button class="btn btn-danger">Add to Cart</button>
+      </form>
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

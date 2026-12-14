@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}Delivery Management Dashboard{% endblock %}
+
+{% block content %}
+<h2>Delivery Management Dashboard</h2>
+
+{% for o in orders %}
+<div class="card p-3">
+  <h5>Order: {{ o.order_id }}</h5>
+  <p>Customer ID: {{ o.user_id }}</p>
+  <p>Address: {{ o.address }}</p>
+  <p>Current Status: {{ o.status }}</p>
+  <p>Partner: {{ o.delivery_partner or 'Not assigned' }}</p>
+
+  <form method="POST">
+    <input type="hidden" name="order_id" value="{{ o.order_id }}">
+
+    <div class="mb-2">
+      <label class="form-label">Delivery Partner</label>
+      <input class="form-control" name="partner" value="{{ o.delivery_partner or '' }}" placeholder="Partner name" required maxlength="100">
+    </div>
+
+    <div class="mb-2">
+      <label class="form-label">Update Status</label>
+      <select class="form-control" name="status" required>
+        <option value="Received" {% if o.status == 'Received' %}selected{% endif %}>Received</option>
+        <option value="Preparing" {% if o.status == 'Preparing' %}selected{% endif %}>Preparing</option>
+        <option value="Picked Up" {% if o.status == 'Picked Up' %}selected{% endif %}>Picked Up</option>
+        <option value="Delivered" {% if o.status == 'Delivered' %}selected{% endif %}>Delivered</option>
+      </select>
+    </div>
+
+    <button class="btn btn-danger">Update Delivery</button>
+  </form>
+</div>
+{% else %}
+<p>No orders available.</p>
+{% endfor %}
+{% endblock %}
