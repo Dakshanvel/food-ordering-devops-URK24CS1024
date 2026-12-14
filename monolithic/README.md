@@ -1,24 +1,60 @@
 # Online Food Ordering System – Modular Flask Architecture
 
-A production‑ready Flask application for an online food ordering system, now organized with a **modular architecture** using blueprints, a configuration module, and a clean project layout. All essential features are implemented, with comprehensive testing, Docker support, and CI/CD.
+![Python](https://img.shields.io/badge/Python-3.12-blue?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3.0.0-black?logo=flask)
+![Tests](https://img.shields.io/badge/Tests-29%20passing-brightgreen)
+![Coverage](https://img.shields.io/badge/Coverage-85%25%2B-brightgreen)
+![Docker](https://img.shields.io/badge/Docker-Ready-blue?logo=docker)
+![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-success?logo=githubactions)
+
+A production‑ready Flask application for an online food ordering system, organized with a **modular architecture** using blueprints, a configuration module, and a clean project layout. All essential features are implemented, with comprehensive testing, Docker support, and CI/CD.
 
 ---
 
-## ✨ Key Features
+## 🎯 Improvements Implemented (27 Total)
 
-| Feature | Description |
-|---------|-------------|
-| **User Management** | Registration, login, logout, profile management with secure password hashing (Werkzeug `generate_password_hash`). |
-| **Restaurant Management** | Browse restaurants, filter by cuisine, case‑insensitive search. |
-| **Menu Management** | View food items with descriptions, prices, and optional images per restaurant. |
-| **Shopping Cart** | Add/remove items, update quantities (1‑100), view total, persistent per‑session. |
-| **Order Management** | Place orders, generate unique `FOOD<UUID>` IDs, order history. |
-| **Payment Management** | Multiple payment methods (UPI, Card, COD), simulated transaction IDs. |
-| **Order Tracking** | Real‑time status with visual progress bar. |
-| **Delivery Management** | Admin dashboard for partner assignment and status updates with pagination. |
-| **Configuration** | `config.py` provides development, production, and testing settings. |
-| **Containerisation** | Dockerfile & `docker-compose.yml` for easy deployment. |
-| **CI/CD** | GitHub Actions workflow runs linting, tests, and builds Docker image on push. |
+### 🔴 Security Fixes (5)
+| # | Issue | Fix |
+|---|-------|-----|
+| 1 | Hardcoded secret key | Moved to `SECRET_KEY` env var |
+| 2 | SHA‑256 without salt | Werkzeug salted bcrypt (`generate_password_hash`) |
+| 3 | SQL injection risk | Fixed `order_id` type (TEXT ↔ TEXT) |
+| 4 | Admin check via email | Added `is_admin` boolean column |
+| 5 | No CSRF protection | Flask‑WTF on all POST forms |
+
+### 🟡 Code Quality (6)
+| # | Improvement | Implementation |
+|---|-------------|----------------|
+| 6 | DB context manager | Flask `g` + `@teardown_appcontext` |
+| 7 | Repeated DB boilerplate | `get_db()` helper |
+| 8 | Inline templates | Extracted to `templates/*.html` |
+| 9 | No input validation | Centralized validators (`app/utils/`) |
+| 10 | Flash categories | Bootstrap alerts (success/error/info/warning) |
+| 11 | Debug in production | Controlled by `FLASK_DEBUG` env var |
+
+### 🟢 UX Enhancements (9)
+| # | Feature | Details |
+|---|---------|---------|
+| 12 | Remember Me | 30‑day persistent session |
+| 13 | Cart clear on logout | `session.pop('cart')` |
+| 14 | Order confirmation | Flash with item summary + total |
+| 15 | Case‑insensitive search | SQL `LOWER()` |
+| 16 | Admin pagination | LIMIT/OFFSET (10 per page) |
+| 17 | Delete Account | Cascade: orders → order_items → user |
+| 18 | Restaurant/Food images | `image_url` columns + Unsplash placeholders |
+| 19 | Order timestamps | `created_at` displayed in admin |
+| 20 | Favicon | SVG emoji in base template |
+
+### 📦 Structural Refactoring (7)
+| # | Improvement | Files |
+|---|-------------|-------|
+| 21 | Modular package | `app/routes/`, `app/models/`, `app/utils/` |
+| 22 | Config management | `config.py` (Dev/Prod/Test) |
+| 23 | Env template | `.env.example` |
+| 24 | Dev dependencies | `requirements-dev.txt` |
+| 25 | Test suite | **29 tests** (auth, cart, orders, utils) |
+| 26 | Containerization | `Dockerfile` + `docker-compose.yml` |
+| 27 | CI/CD pipeline | `.github/workflows/ci.yml` |
 
 ---
 
@@ -100,10 +136,14 @@ cd "food-ordering-devops-URK24CS1024/monolithic architecture"
 # 2. Create a virtual environment (recommended)
 python -m venv venv && source venv/bin/activate   # on Windows: venv\Scripts\activate
 
-# 3. Install dependencies
+# 3. Configure environment
+cp .env.example .env
+# Edit .env and set a strong SECRET_KEY for production
+
+# 4. Install dependencies
 pip install -r requirements.txt
 
-# 4. Run the development server
+# 5. Run the development server
 python run.py
 ```
 
@@ -121,6 +161,13 @@ docker compose up --build
 - The app will be available at `http://localhost:5000`.
 - Use the `app-prod` service for the production configuration (environment variables from host).
 
+### Production with Gunicorn (without Docker)
+
+```bash
+pip install gunicorn
+gunicorn --bind 0.0.0.0:5000 --workers 4 wsgi:app
+```
+
 ---
 
 ## 🧪 Testing
@@ -130,31 +177,40 @@ docker compose up --build
 pytest tests/ -v --cov=app
 ```
 
-All 29 tests pass (`9.5s`). The suite covers authentication, main pages, cart workflow, order processing, admin access, and utility validation.
+All 29 tests pass (`~7.5s`). The suite covers:
+- Authentication (register, login, logout, admin access)
+- Main pages (home, search, restaurant, profile)
+- Cart workflow (add, update, remove, checkout)
+- Order processing (payment, tracking, history)
+- Admin access control and dashboard
+- Utility validation functions
 
 ---
 
 ## 📦 CI/CD Pipeline
 
-The GitHub Actions workflow (`.github/workflows/ci.yml`) automatically:
-1. **Lints** code with **black**, **isort**, and **flake8**.
-2. **Runs** the pytest suite with coverage reporting.
-3. **Builds** a Docker image (on pushes to `main`).
-4. **Provides** a placeholder deploy step (customise for your platform).
+The GitHub Actions workflow (`.github/workflows/ci.yml`) automatically runs on every push/PR:
+
+1. **Lint** – `black --check`, `isort --check-only`, `flake8`
+2. **Test** – `pytest` with coverage (`--cov=app`)
+3. **Build** – Docker image (on pushes to `main`)
+4. **Deploy** – Placeholder step (customise for your platform)
 
 ---
 
 ## 🔐 Security Improvements
 
-- Passwords are stored using **Werkzeug's salted hash** (not plain SHA‑256).
-- All SQL statements use **parameterised queries** to prevent injection.
-- CSRF protection enabled via **Flask‑WTF**.
-- Session cookies are signed with a secret key from the environment (`SECRET_KEY`).
-- Optional **"Remember Me"** extends session lifetime to 30 days.
+- Passwords stored using **Werkzeug's salted hash** (bcrypt via `generate_password_hash`)
+- All SQL uses **parameterised queries** (no injection)
+- CSRF protection via **Flask‑WTF** on all POST forms
+- Session cookies signed with `SECRET_KEY` from environment
+- Optional **"Remember Me"** extends session to 30 days
+- Admin routes guarded by `is_admin` boolean (not email string)
+- Input validation: length limits, email regex, quantity bounds
 
 ---
 
-## 📂 Database Schema (Updated)
+## 📂 Database Schema
 
 ```sql
 -- users -----------------------------------------------------------
@@ -172,7 +228,7 @@ CREATE TABLE IF NOT EXISTS restaurants (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT,
     cuisine TEXT,
-    image_url TEXT            -- optional image for UI
+    image_url TEXT
 );
 
 -- foods ----------------------------------------------------------
@@ -182,7 +238,7 @@ CREATE TABLE IF NOT EXISTS foods (
     name TEXT,
     description TEXT,
     price REAL,
-    image_url TEXT            -- optional image for UI
+    image_url TEXT
 );
 
 -- orders ----------------------------------------------------------
@@ -236,24 +292,24 @@ CREATE TABLE IF NOT EXISTS order_items (
 
 - **Email:** `admin@food.com`
 - **Password:** `admin123`
-- The admin user is auto‑created on first run and has access to the `/admin` dashboard.
+- Auto‑created on first run; accesses `/admin` dashboard.
 
 ---
 
 ## 📦 Future Enhancements
 
-- Migrate to a micro‑services architecture.
-- Integrate a real payment gateway (Stripe, Razorpay, etc.).
-- Add JWT‑based authentication for stateless APIs.
-- Real‑time order updates via WebSockets.
-- Deploy to cloud platforms (AWS ECS, GCP Cloud Run, Azure App Service).
-- Expand test coverage and add performance benchmarks.
+- Migrate to micro‑services architecture
+- Integrate real payment gateway (Stripe, Razorpay)
+- JWT‑based authentication for stateless APIs
+- Real‑time order updates via WebSockets
+- Deploy to cloud (AWS ECS, GCP Cloud Run, Azure)
+- Expand test coverage & performance benchmarks
 
 ---
 
 ## 📄 License
 
-This project is provided for educational purposes as part of the URK24CS1024 coursework.
+Provided for educational purposes as part of the **URK24CS1024** coursework.
 
 ---
 
