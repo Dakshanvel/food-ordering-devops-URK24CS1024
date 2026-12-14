@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+      - SECRET_KEY=dev-secret-key-change-in-production
+      - DATABASE=food_ordering.db
+    volumes:
+      - .:/app
+      - /app/__pycache__
+    command: python run.py
+
+  app-prod:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - SECRET_KEY=${SECRET_KEY}
+      - DATABASE=food_ordering.db
+    volumes:
+      - ./food_ordering.db:/app/food_ordering.db
+    command: gunicorn --bind 0.0.0.0:5000 --workers 4 wsgi:app

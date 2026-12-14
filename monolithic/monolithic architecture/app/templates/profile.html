@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+<h2>My Profile</h2>
+<form method="POST">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="mb-3">
+    <label class="form-label">Name</label>
+    <input class="form-control" name="name" value="{{user.name}}" required maxlength="100">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Email</label>
+    <input class="form-control" value="{{user.email}}" disabled>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Delivery Address</label>
+    <textarea class="form-control" name="address" maxlength="500">{{user.address or ''}}</textarea>
+  </div>
+  <button class="btn btn-danger">Update Profile</button>
+</form>
+
+<hr class="my-4">
+
+<h4 class="text-danger">Danger Zone</h4>
+<form method="POST" onsubmit="return confirm('Are you sure you want to permanently delete your account? This action cannot be undone.');">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="delete_account" value="confirm">
+  <p class="text-muted">Once you delete your account, there is no going back. Please be certain.</p>
+  <button type="submit" class="btn btn-outline-danger">Delete My Account</button>
+</form>
+{% endblock %}
