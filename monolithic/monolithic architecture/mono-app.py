@@ -27,6 +27,7 @@ DB = "food_ordering.db"
 
 # ---------------- DATABASE ----------------
 
+
 def get_db():
     """Get database connection from Flask's g object (per-request)"""
     if "db" not in g:
@@ -48,7 +49,8 @@ def init_db():
     db = sqlite3.connect(DB)
     db.row_factory = sqlite3.Row
 
-    db.executescript("""
+    db.executescript(
+        """
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT,
@@ -95,7 +97,8 @@ def init_db():
         quantity INTEGER,
         price REAL
     );
-    """)
+    """
+    )
 
     # Add is_admin column if it doesn't exist (for existing databases)
     try:
@@ -105,7 +108,9 @@ def init_db():
 
     # Add created_at column to orders if it doesn't exist
     try:
-        db.execute("ALTER TABLE orders ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+        db.execute(
+            "ALTER TABLE orders ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+        )
     except sqlite3.OperationalError:
         pass
 
@@ -122,47 +127,121 @@ def init_db():
 
     if db.execute("SELECT COUNT(*) FROM restaurants").fetchone()[0] == 0:
         restaurants = [
-            ("Spice Garden", "Indian", "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400"),
-            ("Pizza Palace", "Italian", "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400"),
-            ("Burger Hub", "Fast Food", "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400"),
-            ("Food Corner", "Chinese", "https://images.unsplash.com/photo-1526318896980-cf78c088247c?w=400")
+            (
+                "Spice Garden",
+                "Indian",
+                "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400",
+            ),
+            (
+                "Pizza Palace",
+                "Italian",
+                "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400",
+            ),
+            (
+                "Burger Hub",
+                "Fast Food",
+                "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400",
+            ),
+            (
+                "Food Corner",
+                "Chinese",
+                "https://images.unsplash.com/photo-1526318896980-cf78c088247c?w=400",
+            ),
         ]
 
         db.executemany(
             "INSERT INTO restaurants(name,cuisine,image_url) VALUES (?,?,?)",
-            restaurants
+            restaurants,
         )
 
         foods = [
-            (1, "Chicken Biryani", "Delicious chicken biryani", 180, "https://images.unsplash.com/photo-1563379091339-03246963d96c?w=300"),
-            (1, "Paneer Butter Masala", "Creamy paneer curry", 150, "https://images.unsplash.com/photo-1631452180539-96aca7d4833d?w=300"),
-            (1, "Masala Dosa", "South Indian crispy dosa", 80, "https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=300"),
-            (2, "Margherita Pizza", "Classic cheese pizza", 200, "https://images.unsplash.com/photo-1574071318508-1cdbab80d0c2?w=300"),
-            (2, "Farmhouse Pizza", "Vegetable loaded pizza", 250, "https://images.unsplash.com/photo-1565299585323-38174c4a6471?w=300"),
-            (3, "Veg Burger", "Fresh vegetable burger", 100, "https://images.unsplash.com/photo-1520072959219-c595dc870360?w=300"),
-            (3, "Chicken Burger", "Crispy chicken burger", 150, "https://images.unsplash.com/photo-1606755962773-d324e0a13086?w=300"),
-            (4, "Fried Rice", "Chinese vegetable fried rice", 120, "https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=300"),
-            (4, "Noodles", "Spicy Chinese noodles", 130, "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=300")
+            (
+                1,
+                "Chicken Biryani",
+                "Delicious chicken biryani",
+                180,
+                "https://images.unsplash.com/photo-1563379091339-03246963d96c?w=300",
+            ),
+            (
+                1,
+                "Paneer Butter Masala",
+                "Creamy paneer curry",
+                150,
+                "https://images.unsplash.com/photo-1631452180539-96aca7d4833d?w=300",
+            ),
+            (
+                1,
+                "Masala Dosa",
+                "South Indian crispy dosa",
+                80,
+                "https://images.unsplash.com/photo-1589302168068-964664d93dc0?w=300",
+            ),
+            (
+                2,
+                "Margherita Pizza",
+                "Classic cheese pizza",
+                200,
+                "https://images.unsplash.com/photo-1574071318508-1cdbab80d0c2?w=300",
+            ),
+            (
+                2,
+                "Farmhouse Pizza",
+                "Vegetable loaded pizza",
+                250,
+                "https://images.unsplash.com/photo-1565299585323-38174c4a6471?w=300",
+            ),
+            (
+                3,
+                "Veg Burger",
+                "Fresh vegetable burger",
+                100,
+                "https://images.unsplash.com/photo-1520072959219-c595dc870360?w=300",
+            ),
+            (
+                3,
+                "Chicken Burger",
+                "Crispy chicken burger",
+                150,
+                "https://images.unsplash.com/photo-1606755962773-d324e0a13086?w=300",
+            ),
+            (
+                4,
+                "Fried Rice",
+                "Chinese vegetable fried rice",
+                120,
+                "https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=300",
+            ),
+            (
+                4,
+                "Noodles",
+                "Spicy Chinese noodles",
+                130,
+                "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=300",
+            ),
         ]
 
         db.executemany(
             """INSERT INTO foods
             (restaurant_id,name,description,price,image_url)
             VALUES (?,?,?,?,?)""",
-            foods
+            foods,
         )
 
     # Demo administrator
     admin = db.execute(
-        "SELECT id FROM users WHERE email=?",
-        ("admin@food.com",)
+        "SELECT id FROM users WHERE email=?", ("admin@food.com",)
     ).fetchone()
 
     if not admin:
         db.execute(
             "INSERT INTO users(name,email,password,address,is_admin) VALUES(?,?,?,?,?)",
-            ("Admin", "admin@food.com",
-             generate_password_hash("admin123"), "Admin Office", 1)
+            (
+                "Admin",
+                "admin@food.com",
+                generate_password_hash("admin123"),
+                "Admin Office",
+                1,
+            ),
         )
 
     db.commit()
@@ -170,6 +249,7 @@ def init_db():
 
 
 # ---------------- VALIDATION HELPERS ----------------
+
 
 def validate_name(name: str) -> tuple[bool, str]:
     """Validate name field"""
@@ -186,7 +266,7 @@ def validate_email(email: str) -> tuple[bool, str]:
         return False, "Email is required"
     if len(email) > 255:
         return False, "Email must be 255 characters or less"
-    email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    email_pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
     if not re.match(email_pattern, email):
         return False, "Invalid email format"
     return True, ""
@@ -225,16 +305,19 @@ def validate_quantity(qty: str) -> tuple[bool, str, int]:
 
 # ---------------- HELPERS ----------------
 
+
 def login_required(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
         if "user_id" not in session:
             return redirect(url_for("login"))
         return func(*args, **kwargs)
+
     return wrapper
 
 
 # ---------------- HOME / RESTAURANTS ----------------
+
 
 @app.route("/")
 def home():
@@ -246,7 +329,7 @@ def home():
         search_lower = f"%{search.lower()}%"
         restaurants = db.execute(
             "SELECT * FROM restaurants WHERE LOWER(name) LIKE ? OR LOWER(cuisine) LIKE ?",
-            (search_lower, search_lower)
+            (search_lower, search_lower),
         ).fetchall()
     else:
         restaurants = db.execute("SELECT * FROM restaurants").fetchall()
@@ -255,6 +338,7 @@ def home():
 
 
 # ---------------- REGISTRATION ----------------
+
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -285,7 +369,7 @@ def register():
         try:
             db.execute(
                 "INSERT INTO users(name,email,password) VALUES(?,?,?)",
-                (name, email, password_hash)
+                (name, email, password_hash),
             )
             db.commit()
             flash("Registration successful. Please login.", "success")
@@ -297,6 +381,7 @@ def register():
 
 
 # ---------------- LOGIN ----------------
+
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -310,10 +395,7 @@ def login():
             return render_template("login.html")
 
         db = get_db()
-        user = db.execute(
-            "SELECT * FROM users WHERE email=?",
-            (email,)
-        ).fetchone()
+        user = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
 
         if user and check_password_hash(user["password"], password):
             session["user_id"] = user["id"]
@@ -342,6 +424,7 @@ def logout():
 
 # ---------------- PROFILE ----------------
 
+
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
@@ -357,7 +440,9 @@ def profile():
                 "SELECT order_id FROM orders WHERE user_id=?", (user_id,)
             ).fetchall()
             for order in orders:
-                db.execute("DELETE FROM order_items WHERE order_id=?", (order["order_id"],))
+                db.execute(
+                    "DELETE FROM order_items WHERE order_id=?", (order["order_id"],)
+                )
             db.execute("DELETE FROM orders WHERE user_id=?", (user_id,))
 
             # Delete user
@@ -384,15 +469,14 @@ def profile():
 
         db.execute(
             "UPDATE users SET name=?, address=? WHERE id=?",
-            (name, address, session["user_id"])
+            (name, address, session["user_id"]),
         )
         db.commit()
         session["name"] = name
         flash("Profile updated.", "success")
 
     user = db.execute(
-        "SELECT * FROM users WHERE id=?",
-        (session["user_id"],)
+        "SELECT * FROM users WHERE id=?", (session["user_id"],)
     ).fetchone()
 
     return render_template("profile.html", user=user)
@@ -400,16 +484,13 @@ def profile():
 
 # ---------------- FOOD MENU ----------------
 
+
 @app.route("/restaurant/<int:rid>")
 def restaurant(rid):
     db = get_db()
-    restaurant = db.execute(
-        "SELECT * FROM restaurants WHERE id=?", (rid,)
-    ).fetchone()
+    restaurant = db.execute("SELECT * FROM restaurants WHERE id=?", (rid,)).fetchone()
 
-    foods = db.execute(
-        "SELECT * FROM foods WHERE restaurant_id=?", (rid,)
-    ).fetchall()
+    foods = db.execute("SELECT * FROM foods WHERE restaurant_id=?", (rid,)).fetchall()
 
     if not restaurant:
         return "Restaurant not found", 404
@@ -419,13 +500,12 @@ def restaurant(rid):
 
 # ---------------- SHOPPING CART ----------------
 
+
 @app.route("/add/<int:fid>", methods=["POST"])
 @login_required
 def add_cart(fid):
     db = get_db()
-    food = db.execute(
-        "SELECT * FROM foods WHERE id=?", (fid,)
-    ).fetchone()
+    food = db.execute("SELECT * FROM foods WHERE id=?", (fid,)).fetchone()
 
     if not food:
         return "Food not found", 404
@@ -466,26 +546,27 @@ def cart():
     total = 0
 
     for fid, qty in session.get("cart", {}).items():
-        food = db.execute(
-            "SELECT * FROM foods WHERE id=?", (fid,)
-        ).fetchone()
+        food = db.execute("SELECT * FROM foods WHERE id=?", (fid,)).fetchone()
 
         if food:
             subtotal = food["price"] * qty
             total += subtotal
-            items.append({
-                "id": fid,
-                "name": food["name"],
-                "price": food["price"],
-                "qty": qty,
-                "subtotal": subtotal,
-                "image_url": food["image_url"]
-            })
+            items.append(
+                {
+                    "id": fid,
+                    "name": food["name"],
+                    "price": food["price"],
+                    "qty": qty,
+                    "subtotal": subtotal,
+                    "image_url": food["image_url"],
+                }
+            )
 
     return render_template("cart.html", items=items, total=total)
 
 
 # ---------------- ORDER PLACEMENT ----------------
+
 
 @app.route("/checkout", methods=["GET", "POST"])
 @login_required
@@ -501,18 +582,18 @@ def checkout():
     order_items = []
 
     for fid, qty in cart_data.items():
-        food = db.execute(
-            "SELECT * FROM foods WHERE id=?", (fid,)
-        ).fetchone()
+        food = db.execute("SELECT * FROM foods WHERE id=?", (fid,)).fetchone()
         if food:
             subtotal = food["price"] * qty
             total += subtotal
-            order_items.append({
-                "name": food["name"],
-                "quantity": qty,
-                "price": food["price"],
-                "subtotal": subtotal
-            })
+            order_items.append(
+                {
+                    "name": food["name"],
+                    "quantity": qty,
+                    "price": food["price"],
+                    "subtotal": subtotal,
+                }
+            )
 
     user = db.execute(
         "SELECT * FROM users WHERE id=?", (session["user_id"],)
@@ -533,32 +614,46 @@ def checkout():
 
         order_id = "FOOD" + uuid.uuid4().hex[:8].upper()
 
-        db.execute("""
+        db.execute(
+            """
         INSERT INTO orders
         (order_id,user_id,address,total,payment_method)
         VALUES(?,?,?,?,?)
-        """, (order_id, session["user_id"], address, total, method))
+        """,
+            (order_id, session["user_id"], address, total, method),
+        )
 
         for item in order_items:
-            db.execute("""
+            db.execute(
+                """
             INSERT INTO order_items
             (order_id,food_name,quantity,price)
             VALUES(?,?,?,?)
-            """, (order_id, item["name"], item["quantity"], item["price"]))
+            """,
+                (order_id, item["name"], item["quantity"], item["price"]),
+            )
 
         db.commit()
         session.pop("cart", None)
 
         # Order confirmation flash with summary
-        items_summary = ", ".join([f"{item['name']} × {item['quantity']}" for item in order_items])
-        flash(f"Order {order_id} placed successfully! Items: {items_summary}. Total: ₹{total:.2f}", "success")
+        items_summary = ", ".join(
+            [f"{item['name']} × {item['quantity']}" for item in order_items]
+        )
+        flash(
+            f"Order {order_id} placed successfully! Items: {items_summary}. Total: ₹{total:.2f}",
+            "success",
+        )
 
         return redirect("/pay/" + order_id)
 
-    return render_template("checkout.html", total=total, user=user, order_items=order_items)
+    return render_template(
+        "checkout.html", total=total, user=user, order_items=order_items
+    )
 
 
 # ---------------- ONLINE PAYMENT ----------------
+
 
 @app.route("/pay/<order_id>", methods=["GET", "POST"])
 @login_required
@@ -566,7 +661,7 @@ def pay(order_id):
     db = get_db()
     order = db.execute(
         "SELECT * FROM orders WHERE order_id=? AND user_id=?",
-        (order_id, session["user_id"])
+        (order_id, session["user_id"]),
     ).fetchone()
 
     if not order:
@@ -582,10 +677,13 @@ def pay(order_id):
             status = "Successful"
             transaction = "TXN" + uuid.uuid4().hex[:10].upper()
 
-        db.execute("""
+        db.execute(
+            """
         UPDATE orders SET payment_status=?, transaction_id=?
         WHERE order_id=?
-        """, (status, transaction, order_id))
+        """,
+            (status, transaction, order_id),
+        )
 
         db.commit()
         return redirect("/track/" + order_id)
@@ -595,13 +693,13 @@ def pay(order_id):
 
 # ---------------- MY ORDERS ----------------
 
+
 @app.route("/orders")
 @login_required
 def orders():
     db = get_db()
     orders = db.execute(
-        "SELECT * FROM orders WHERE user_id=? ORDER BY id DESC",
-        (session["user_id"],)
+        "SELECT * FROM orders WHERE user_id=? ORDER BY id DESC", (session["user_id"],)
     ).fetchall()
 
     return render_template("orders.html", orders=orders)
@@ -609,19 +707,21 @@ def orders():
 
 # ---------------- ORDER TRACKING ----------------
 
+
 @app.route("/track/<order_id>")
 @login_required
 def track(order_id):
     db = get_db()
     order = db.execute(
         "SELECT * FROM orders WHERE order_id=? AND user_id=?",
-        (order_id, session["user_id"])
+        (order_id, session["user_id"]),
     ).fetchone()
 
-    items = db.execute(
-        "SELECT * FROM order_items WHERE order_id=?",
-        (order_id,)
-    ).fetchall() if order else []
+    items = (
+        db.execute("SELECT * FROM order_items WHERE order_id=?", (order_id,)).fetchall()
+        if order
+        else []
+    )
 
     if not order:
         return "Order not found", 404
@@ -630,6 +730,7 @@ def track(order_id):
 
 
 # ---------------- DELIVERY MANAGEMENT ----------------
+
 
 @app.route("/admin", methods=["GET", "POST"])
 @login_required
@@ -655,11 +756,14 @@ def admin():
         elif len(partner) > 100:
             flash("Partner name must be 100 characters or less.", "error")
         else:
-            db.execute("""
+            db.execute(
+                """
             UPDATE orders
             SET status=?, delivery_partner=?
             WHERE order_id=?
-            """, (status, partner, order_id))
+            """,
+                (status, partner, order_id),
+            )
             db.commit()
             flash("Delivery details updated.", "success")
 
@@ -668,11 +772,12 @@ def admin():
     total_pages = (total_orders + per_page - 1) // per_page
 
     orders = db.execute(
-        "SELECT * FROM orders ORDER BY id DESC LIMIT ? OFFSET ?",
-        (per_page, offset)
+        "SELECT * FROM orders ORDER BY id DESC LIMIT ? OFFSET ?", (per_page, offset)
     ).fetchall()
 
-    return render_template("admin.html", orders=orders, page=page, total_pages=total_pages)
+    return render_template(
+        "admin.html", orders=orders, page=page, total_pages=total_pages
+    )
 
 
 # ---------------- START APPLICATION ----------------
