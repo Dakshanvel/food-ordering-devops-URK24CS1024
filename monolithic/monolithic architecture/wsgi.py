@@ -1,9 +1,0 @@
-"""WSGI entry point for production"""
-from app import create_app
-import os
-
-config_name = os.environ.get("FLASK_ENV", "production")
-app = create_app(config_name)
-
-if __name__ == "__main__":
-    app.run()
