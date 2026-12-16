@@ -30,14 +30,17 @@ monolithic/
 ├── documentations/
 │   └── monolithic-architecture.md
 └── monolithic architecture/
+    ├── .dockerignore
     ├── mono-app.py
     ├── templates/
+    ├── static/
     ├── tests/
     ├── requirements.txt
     ├── requirements-dev.txt
     ├── .env.example
     ├── Dockerfile
-    └── docker-compose.yml
+    ├── docker-compose.yml
+    └── DOCKER_GUIDE.md
 ```
 
 The application is implemented in `mono-app.py`; templates and tests are kept in their respective folders.
@@ -85,6 +88,33 @@ python mono-app.py
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The SQLite database is created as `food_ordering.db` in the application directory.
 
+## Run with Docker
+
+Install Docker with Docker Compose, then run these commands from `monolithic/monolithic architecture`:
+
+```bash
+docker compose up --build app
+```
+
+The development service is available at [http://localhost:5000](http://localhost:5000). It mounts the project directory into the container, so local changes are available without rebuilding. Stop it with `docker compose down`.
+
+To run the production service instead, copy `.env.example` to `.env`, replace `SECRET_KEY` with a unique value, and start the `app-prod` service:
+
+```bash
+docker compose up --build app-prod
+```
+
+The production service also mounts `food_ordering.db` from the project directory so its database persists on the host. Since database files are not tracked in Git, run the app locally once first to initialize the database. The Compose services both use port 5000; stop one before starting the other. See [`DOCKER_GUIDE.md`](monolithic%20architecture/DOCKER_GUIDE.md) for additional Docker commands and configuration details.
+
+## Run tests
+
+From `monolithic/monolithic architecture`, install the development dependencies and run the test suite:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
 ## Demo administrator
 
 The application creates a default administrator account on first run:
@@ -116,5 +146,5 @@ This account is for local demonstration only. Change or remove the default crede
 ## Notes
 
 - Payments are simulated; no real payment provider is connected.
-- The Docker files currently reference `run.py` and `wsgi.py`, which are not included in this project layout; they need to be aligned before using Docker.
+- The default administrator credentials and development secret are for local demonstration only. Set a unique `SECRET_KEY` and change the default administrator password before deployment.
 - See [`documentations/monolithic-architecture.md`](documentations/monolithic-architecture.md) for additional architecture details.
